@@ -7,6 +7,7 @@
 // name <- override, else manifest label, else repo name
 // version <- preflight.json
 // description <- override, else the GitHub repo description, else what we had
+// repos in config.discontinued are never scanned, see the two options in the loop
 import { readFile, writeFile } from "node:fs/promises";
 
 const config = JSON.parse(await readFile(new URL("../registry-sync.config.json", import.meta.url), "utf8"));
@@ -34,12 +35,23 @@ const existing = JSON.parse(await readFile(registryPath, "utf8"));
 const prev = new Map(existing.apps.map((a) => [a.href, a]));
 
 const repos = (await listRepos()).filter(
-  (r) => !r.private && !r.archived && !r.fork && !config.exclude.includes(r.name) &&
+  (r) => !r.private && !r.fork && !config.exclude.includes(r.name) &&
+    // archived repos drop out, unless discontinued (archiving is a normal way to retire one)
+    (!r.archived || config.discontinued.includes(r.name)) &&
     (r.name.startsWith(config.prefix) || config.include.includes(r.name)),
 );
 
 const found = [];
 for (const r of repos) {
+  if (config.discontinued.includes(r.name)) {
+    const old = prev.get(r.html_url);
+    // Pick ONE: comment out option A and uncomment option B to switch.
+    // A) keep the line we already have, only the version changes
+    // if (old) found.push({ repo: r.name, ...old, version: "DISCONTINUED" });
+    // B) drop the line from the registry
+    console.log(`skip ${r.name}: discontinued`);
+    continue;
+  }
   const raw = (f) => `https://raw.githubusercontent.com/${config.org}/${r.name}/${r.default_branch}/${f}`;
   const get = async (f) => { const res = await fetch(raw(f)); return res.ok ? res.json() : null; };
   const preflight = await get("preflight.json");

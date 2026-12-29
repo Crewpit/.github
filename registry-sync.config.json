@@ -5,6 +5,7 @@
   "pinned": ["crewmate", "crewdriver"],
   "minFiles": 5,
   "exclude": [],
+  "discontinued": ["cockpit-smartctl"],
   "overrides": {
     "crewdriver": { "name": "Crewdriver" }
   }
